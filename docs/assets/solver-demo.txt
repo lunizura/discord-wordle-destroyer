@@ -1,0 +1,28 @@
+discord-wordle-destroyer - headless solver core demo
+Mode: NYT (2315 words)   Demo secret: stiff
+
+Guess 1: slate  ->  feedback GBBYB  (G=green Y=yellow B=gray)
+After guess 1: 39 candidate(s) remain
+  #  word   entropy(bits)  expected-remaining
+  1  stunk     3.576       4
+  2  snout     3.564       4
+  3  snort     3.548       4
+  4  spout     3.451       4
+  5  skirt     3.452       5
+  6  spurt     3.440       4
+  7  stink     3.410       5
+  8  shunt     3.399       5
+
+Guess 2 (top recommendation): stunk  ->  feedback GGBBB
+After guess 2: 8 candidate(s) remain
+  #  word   entropy(bits)  expected-remaining
+  1  strip     2.500       2
+  2  stomp     2.406       2
+  3  stoop     2.406       2
+  4  storm     2.406       2
+  5  story     2.000       3
+  6  stood     1.750       3
+  7  stoic     1.549       4
+  8  stiff     1.299       4
+
+Remaining candidates: stiff stoic stomp stood stoop storm story strip
