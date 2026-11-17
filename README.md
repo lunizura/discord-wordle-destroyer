@@ -39,6 +39,62 @@ Made this during the break after graduating high school while waiting for colleg
 
 ---
 
+## Solver demo
+
+The solver core (`src/solver.c` + `src/words.c`) has no Raylib dependency, so it
+can be compiled and run headless. This capture is real output from that core in
+NYT mode with the demo secret `stiff` (raw text: [`docs/assets/solver-demo.txt`](docs/assets/solver-demo.txt)):
+
+![Headless solver demo: entropy-ranked recommendations after slate/GBBYB and stunk/GGBBB](docs/assets/solver-demo.png)
+
+### How the entropy ranking works
+
+For every candidate guess, the solver simulates the feedback that guess would
+receive against each remaining word. There are 3^5 = 243 possible feedback
+patterns (gray/yellow/green per tile), so the candidates split into up to 243
+buckets. The guess is scored by the Shannon entropy of that split,
+`H = -sum(p * log2(p))` bits: a higher score means the answer is expected to
+narrow the pool more, whatever feedback comes back. Ties (within 0.001 bits)
+are broken by the expected remaining pool size, `sum(bucket^2) / total`.
+
+In the demo, `slate` with feedback `GBBYB` cuts the 2,315-word NYT pool to 39
+candidates. `stunk` ranks first at 3.576 bits (about 4 candidates expected to
+remain); playing it against `stiff` (`GGBBB`) leaves just 8 candidates, with
+`strip` next at 2.500 bits.
+
+### Reproduce it
+
+Save this harness as `solver_demo.c` in the repo root, then compile it against
+the solver core — no GUI or Raylib needed:
+
+```c
+#include "solver.h"
+#include <stdio.h>
+static SolverState st;
+static void show(void) {
+    printf("%d candidates remain\n", st.active_count);
+    for (int i = 0; i < st.rec_count && i < 8; i++)
+        printf("%d  %-5s  %.3f bits  expected-remaining %d\n",
+               i + 1, st.top_recs[i].word, st.top_recs[i].entropy,
+               st.top_recs[i].expected_remaining);
+}
+int main(void) {
+    solver_init(&st, MODE_NYT);
+    solver_filter(&st, "slate", "GBBYB");  /* feedback vs. secret "stiff" */
+    show();
+    solver_filter(&st, "stunk", "GGBBB");  /* top recommendation, again vs. "stiff" */
+    show();
+    return 0;
+}
+```
+
+```sh
+gcc -O2 -Wall -Wextra -std=c99 -Isrc solver_demo.c src/solver.c src/words.c -lm -o solver_demo
+./solver_demo
+```
+
+---
+
 ## How to use
 
 1. Type your guess on the board (or click one of the recommendations on the right).
