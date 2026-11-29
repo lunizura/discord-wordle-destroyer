@@ -168,7 +168,7 @@ void solver_calculate_recommendations(SolverState *state) {
     }
 
     // For rounds 2-6: Calculate Shannon Entropy across active pool
-    Recommendation candidate_list[MAX_WORDS];
+    static Recommendation candidate_list[MAX_WORDS];  /* static: keep ~240KB off the stack */
     int candidate_count = 0;
 
     // Evaluate all active words

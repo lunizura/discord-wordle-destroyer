@@ -20,6 +20,7 @@ static Wave generate_wave(int sample_count, float (*gen_func)(float t, float dur
     wave.channels = 1;
 
     short *samples = (short *)malloc(sample_count * sizeof(short));
+    if (!samples) return wave;  /* wave.data stays NULL; caller must tolerate silence */
     float duration = (float)sample_count / (float)SAMPLE_RATE;
 
     for (int i = 0; i < sample_count; i++) {
