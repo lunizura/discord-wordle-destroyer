@@ -7,15 +7,20 @@ on:
   pull_request:
     branches: [ main ]
 
+# Least privilege by default; only the release job below gets write access.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Raylib (win64_mingw-w64)
         shell: pwsh
@@ -24,6 +29,14 @@ jobs:
             New-Item -ItemType Directory -Force -Path "raylib" | Out-Null
             curl.exe -fsSL "https://github.com/raysan5/raylib/releases/download/6.0/raylib-6.0_win64_mingw-w64.zip" -o raylib.zip
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # Official SHA-256 digest from the raysan5/raylib 6.0 release asset
+            # (GitHub API release asset "digest" field); verified before use.
+            $expected = "69688e025812c8132634c609c30938eda4a3fa14d63c4031108873a4d797e2d3"
+            $actual = (Get-FileHash -Algorithm SHA256 raylib.zip).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+              Remove-Item raylib.zip
+              throw "Raylib zip SHA-256 mismatch: expected $expected, got $actual"
+            }
             Expand-Archive -Path raylib.zip -DestinationPath "raylib" -Force
             Remove-Item raylib.zip
           }
@@ -61,17 +74,39 @@ jobs:
             throw "wordle_prism.exe links non-system runtime DLL(s): $($unexpected -join ', ')"
           }
 
+      - name: Generate release checksums
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 wordle_prism.exe).Hash.ToLowerInvariant()
+          "$hash  wordle_prism.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
       - name: Upload Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: wordle-prism-windows
-          path: wordle_prism.exe
+          path: |
+            wordle_prism.exe
+            SHA256SUMS.txt
+
+  release:
+    name: Create Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build-windows
+    runs-on: ubuntu-latest
+    # The only job that needs write access, and it only runs on version tags.
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wordle-prism-windows
 
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
-          files: wordle_prism.exe
+          files: |
+            wordle_prism.exe
+            SHA256SUMS.txt
           generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

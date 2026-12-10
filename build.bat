@@ -27,8 +27,14 @@ if "%TARGET_ARCH%"=="" (
     exit /b 1
 )
 set "RAYLIB_DIR=raylib-6.0_win32_mingw-w64"
+rem Official SHA-256 digests from the raysan5/raylib 6.0 release assets
+rem (GitHub API release asset "digest" field); verified before extraction.
+set "RAYLIB_SHA256=212c887b8c739624d7480e91b8e2a381da388f91a66ea4b689e4b8c993e4c2de"
 echo(%TARGET_ARCH%| findstr /i "x86_64" >nul
-if not errorlevel 1 set "RAYLIB_DIR=raylib-6.0_win64_mingw-w64"
+if not errorlevel 1 (
+    set "RAYLIB_DIR=raylib-6.0_win64_mingw-w64"
+    set "RAYLIB_SHA256=69688e025812c8132634c609c30938eda4a3fa14d63c4031108873a4d797e2d3"
+)
 
 set "CFLAGS=-O3 -Wall -std=c99 -Isrc -Iraylib/%RAYLIB_DIR%/include"
 set "LDFLAGS=-Lraylib/%RAYLIB_DIR%/lib -lraylib -lopengl32 -lgdi32 -lwinmm -lm -static -mwindows"
@@ -40,6 +46,12 @@ if not exist "raylib\%RAYLIB_DIR%\include\raylib.h" (
     if errorlevel 1 (
         if exist "raylib.zip" del "raylib.zip"
         echo [ERROR] Failed to download Raylib SDK. Please place %RAYLIB_DIR% inside raylib\.
+        exit /b 1
+    )
+    powershell -NoProfile -Command "if ((Get-FileHash -Algorithm SHA256 'raylib.zip').Hash.ToLowerInvariant() -ne '%RAYLIB_SHA256%') { exit 1 }"
+    if errorlevel 1 (
+        if exist "raylib.zip" del "raylib.zip"
+        echo [ERROR] Raylib zip SHA-256 checksum mismatch. Refusing to extract.
         exit /b 1
     )
     powershell -NoProfile -Command "Expand-Archive -Path 'raylib.zip' -DestinationPath 'raylib' -Force"
